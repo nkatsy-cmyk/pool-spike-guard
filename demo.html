@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pool Spike Guard</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10171e;color:#edf4f9;font:16px/1.5 system-ui,sans-serif}
+main{width:min(900px,100%);margin:auto;padding:44px 24px}header{border-bottom:1px solid #314451;padding-bottom:24px}
+.eyebrow{color:#8edbc3;font-size:.78rem;letter-spacing:.18em;font-weight:700}
+h1{font-size:clamp(2rem,7vw,3.8rem);letter-spacing:-.05em;line-height:1;margin:7px 0 15px}
+p{margin:8px 0;color:#bdcdd8}nav{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0}
+button{color:#edf4f9;background:#17252e;border:1px solid #425866;border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}
+button[aria-pressed=true]{border:2px solid #8edbc3;padding:7px 11px;background:#1d3938}
+button:focus-visible,a:focus-visible{outline:2px solid #ffde9a;outline-offset:3px}
+section{padding:21px;border-radius:14px;background:#18242e;border:1px solid #314451}
+#badge{display:inline-block;font-size:.77rem;letter-spacing:.11em;font-weight:bold;color:#ffde9a}
+h2{font-size:1.55rem;margin:5px 0;color:#fff}.fig{margin-top:22px}.row{display:grid;grid-template-columns: minmax(100px,1fr) 2fr 5.5rem;gap:10px;align-items:center;margin:10px 0}
+.track{height:13px;border-radius:5px;background:#243542;position:relative;overflow:hidden}.track:before{content:'';position:absolute;left:50%;height:100%;border-left:1px solid #aebac3}
+.bar{position:absolute;height:100%;background:#83dec3}.row:first-child .bar{background:#ffbf76}
+.num{text-align:right;font-variant-numeric:tabular-nums}a{color:#a1e4d7;overflow-wrap:anywhere}footer{margin-top:23px;font-size:.9rem}
+@media(max-width:450px){.row{grid-template-columns:1fr 1fr 4rem}.num{font-size:.86rem}main{padding:24px 12px}}
+</style>
+<main><header><div class="eyebrow">SOLANA · READ-ONLY DEMO</div><h1>Pool Spike Guard</h1>
+<p>Is that a market move, or just one pool? Compare the same three closed minutes across independent DEXs before opening a new position.</p></header>
+<nav aria-label="Example scenarios" id="cases"></nav>
+<section aria-live="polite">
+<span id="badge"></span><h2 id="decision"></h2><p id="reason"></p>
+<div id="bars" class="fig" aria-label="Three-minute returns"></div><p id="note"></p>
+</section>
+<footer><p><a href="https://www.coingecko.com/en/api">Powered by CoinGecko</a> in live mode. Examples are synthetic. No wallet, order, or signature.</p></footer>
+</main>
+<script type="application/json" id="data">{"isolated": {"status": "ISOLATED_SPIKE", "reason": "shallow target jumped while at least two other DEXs stayed quiet", "candle_start_utc_epoch": 1800000000, "lookback_min": 3, "target_pct": 4.1, "reference_median_pct": 0.05, "references": [{"address": "synthetic-ref-0", "dex": "dex-0", "return_pct": 0.2}, {"address": "synthetic-ref-1", "dex": "dex-1", "return_pct": -0.1}], "target": {"address": "synthetic-target", "dex": "target-dex", "reserve_usd": 22000}, "source": "SYNTHETIC_OFFLINE", "mode": "fixture", "case": "isolated"}, "corroborated": {"status": "CORROBORATED", "reason": "at least two other DEXs moved in the same direction by a similar amount", "candle_start_utc_epoch": 1800000000, "lookback_min": 3, "target_pct": 4.1, "reference_median_pct": 3.95, "references": [{"address": "synthetic-ref-0", "dex": "dex-0", "return_pct": 3.9}, {"address": "synthetic-ref-1", "dex": "dex-1", "return_pct": 4.0}], "target": {"address": "synthetic-target", "dex": "target-dex", "reserve_usd": 22000}, "source": "SYNTHETIC_OFFLINE", "mode": "fixture", "case": "corroborated"}, "missing": {"status": "INSUFFICIENT_DATA", "reason": "target or two independent references lack aligned, non-empty candles", "candle_start_utc_epoch": 1800000000, "lookback_min": 3, "target_pct": 4.1, "reference_median_pct": 0.2, "references": [{"address": "synthetic-ref-0", "dex": "dex-0", "return_pct": 0.2}, {"address": "synthetic-ref-1", "dex": "dex-1", "return_pct": null}], "target": {"address": "synthetic-target", "dex": "target-dex", "reserve_usd": 22000}, "source": "SYNTHETIC_OFFLINE", "mode": "fixture", "case": "missing"}, "disagreement": {"status": "DIVERGENCE", "reason": "price move not clearly corroborated; evidence does not meet the isolated-spike rule", "candle_start_utc_epoch": 1800000000, "lookback_min": 3, "target_pct": 4.1, "reference_median_pct": 0.0, "references": [{"address": "synthetic-ref-0", "dex": "dex-0", "return_pct": 3.9}, {"address": "synthetic-ref-1", "dex": "dex-1", "return_pct": -3.9}], "target": {"address": "synthetic-target", "dex": "target-dex", "reserve_usd": 22000}, "source": "SYNTHETIC_OFFLINE", "mode": "fixture", "case": "disagreement"}}</script>
+<script>
+const data=JSON.parse(document.getElementById("data").textContent);
+const names={isolated:"Isolated jump",corroborated:"Market-wide move",missing:"Missing data",disagreement:"DEXs disagree",live:"Live SOL / USDC"};
+const statuses={ISOLATED_SPIKE:"Flag this entry",CORROBORATED:"Move corroborated",INSUFFICIENT_DATA:"No reliable verdict",DIVERGENCE:"Review the divergence",NO_SPIKE:"No spike in this window"};
+const title={NO_SPIKE:"No spike",CORROBORATED:"Corroborated",INSUFFICIENT_DATA:"Insufficient data",DIVERGENCE:"Divergence",ISOLATED_SPIKE:"Isolated spike"};
+const by=id=>document.getElementById(id);
+function render(key){
+ const d=data[key], live=d.mode==="live";
+ for(const b of by("cases").children)b.setAttribute("aria-pressed",String(b.dataset.key===key));
+ by("badge").textContent=(live?"LIVE COINGECKO · SOLANA":"SYNTHETIC SCENARIO")+" · "+title[d.status].toUpperCase();
+ by("decision").textContent=statuses[d.status];
+ by("reason").textContent=d.reason.charAt(0).toUpperCase()+d.reason.slice(1)+".";
+ const rows=[{name:"Target",p:d.target_pct,address:d.target.address},...d.references.map(r=>({name:r.dex,p:r.return_pct,address:r.address}))];
+ const extent=Math.max(0.1,...rows.filter(r=>r.p!==null).map(r=>Math.abs(r.p)));
+ by("bars").replaceChildren(...rows.map(r=>{
+  const line=document.createElement("div"), name=document.createElement(live?"a":"span"), track=document.createElement("div"), value=document.createElement("span");
+  line.className="row"; name.textContent=r.name;
+  if(live){name.href="https://www.geckoterminal.com/solana/pools/"+encodeURIComponent(r.address);name.target="_blank";name.rel="noopener noreferrer"}
+  track.className="track"; track.setAttribute("aria-hidden","true");value.className="num";
+  if(r.p!==null){const bar=document.createElement("div"),w=Math.abs(r.p)/extent*50; bar.className="bar";bar.style.width=w+"%";bar.style.left=(r.p<0?50-w:50)+"%";track.append(bar);}
+  value.textContent=r.p===null?"Missing":(r.p>0?"+":"")+r.p.toFixed(3)+"%";
+  line.append(name,track,value);return line;
+ }));
+ const reserve=d.target.reserve_usd.toLocaleString("en-US",{maximumFractionDigits:0});
+ by("note").textContent=(live?new Date(d.candle_start_utc_epoch*1000).toISOString().slice(0,16).replace("T"," ")+" UTC candle · ":"")+"Target reserves $"+reserve+" · "+d.lookback_min+" min window";
+}
+for(const key of Object.keys(data)){const b=document.createElement("button");b.type="button";b.dataset.key=key;b.textContent=names[key];b.onclick=()=>render(key);by("cases").append(b);}
+const requested = new URLSearchParams(location.search).get("case");
+render(Object.keys(data).includes(requested) ? requested : "isolated");
+if(location.protocol !== "file:" && document.querySelector("meta[name=pool-guard-server]")){
+  const liveButton=document.createElement("button");
+  liveButton.type="button"; liveButton.dataset.key="live"; liveButton.textContent=names.live;
+  liveButton.setAttribute("aria-pressed","false");
+  liveButton.onclick=async()=>{
+    liveButton.disabled=true; liveButton.textContent="Fetching Solana…";
+    for(const b of by("cases").children)b.setAttribute("aria-pressed",String(b===liveButton));
+    try{
+      const res=await fetch("/api/live",{cache:"no-store"});
+      const report=await res.json();
+      if(!res.ok || report.mode!=="live")throw Error();
+      if(liveButton.getAttribute("aria-pressed")==="true"){data.live=report;render("live");}
+    }catch{
+      if(liveButton.getAttribute("aria-pressed")==="true"){
+        by("badge").textContent="LIVE COINGECKO · UNAVAILABLE";
+        by("decision").textContent="No live verdict";
+        by("reason").textContent="CoinGecko data could not be verified. Synthetic examples are separate.";
+        by("bars").replaceChildren(); by("note").textContent="";
+      }
+    }finally{liveButton.disabled=false;liveButton.textContent=names.live;}
+  };
+  by("cases").prepend(liveButton);
+}
+</script></html>
